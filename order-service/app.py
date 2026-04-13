@@ -84,7 +84,33 @@ def push_notification(event: str, order: Order):
 
 @app.route("/health")
 def health():
-    return jsonify({"status": "ok"}), 200
+     try:
+         redis_ok = redis_client.ping()
+     except redis.RedisError as exc:
+        logger.error("Redis healthcheck failed: %s", exc)
+        return (
+            jsonify(
+                {
+                    "status": "unhealthy",
+                    "checks": {"redis": "unreachable"},
+                }
+            ),
+            503,
+        )
+
+     if not redis_ok:
+        return (
+            jsonify(
+                {
+                    "status": "unhealthy",
+                    "checks": {"redis": "unreachable"},
+                }
+            ),
+            503,
+        )
+
+     return jsonify({"status": "ok", "checks": {"redis": "ok"}}), 200
+    
 
 
 @app.route("/orders", methods=["GET"])
