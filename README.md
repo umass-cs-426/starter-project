@@ -40,8 +40,11 @@ git log --all --format='%h %an %s' -- driver-service rating-and-review-service s
 # Start everything (builds images on first run)
 docker compose up --build
 
-# Start everything with 3 replicated driver-service app instances behind Caddy
-docker compose up --build --scale driver-service-app=3
+# Start everything with replicated services behind Caddy (Sprint 4)
+docker compose up --build \
+  --scale order-service-app=3 \
+  --scale restaurant-service-app=3 \
+  --scale driver-service-app=2
 
 # Verify all services are running
 docker compose ps
@@ -106,11 +109,14 @@ docker compose down -v
 docker compose up --build
 ```
 
-Reset and start the scaled driver setup:
+Reset and start the fully scaled Sprint 4 setup:
 
 ```bash
 docker compose down -v
-docker compose up --build --scale driver-service-app=3
+docker compose up --build \
+  --scale order-service-app=3 \
+  --scale restaurant-service-app=3 \
+  --scale driver-service-app=2
 ```
 
 For the cache comparison test, first run with the default cache enabled. Then restart with cache disabled:
