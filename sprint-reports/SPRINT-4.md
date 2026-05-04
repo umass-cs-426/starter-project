@@ -52,6 +52,42 @@ After startup:
 
 ### Test 1: Scaling Comparison (`k6/sprint-4-scale.js`)
 
+**Setup.** The script replays the four read endpoints from the Sprint 1 baseline
+(`GET /restaurants`, `GET /restaurants/1/menu`, `GET /orders`, `GET /drivers`)
+through the Caddy load balancers in front of `restaurant-service-app`,
+`order-service-app`, and `driver-service-app`. The same script is run twice —
+the only thing that changes between runs is the compose `--scale` factor — so
+any latency/throughput delta is attributable to replica count, not workload.
+The load profile ramps 0 → 20 → 40 → 60 VUs and holds 60 VUs for 90 s; the
+peak is set deliberately above what a single replica services cleanly so the
+1-replica run produces visible queueing in the tail.
+
+**How to reproduce both runs:**
+
+```bash
+# Run A — single instance of every replicated service
+docker compose down -v
+docker compose up --build \
+  --scale restaurant-service-app=1 \
+  --scale order-service-app=1 \
+  --scale driver-service-app=1
+docker compose exec holmes k6 run \
+  --summary-trend-stats="avg,min,med,max,p(90),p(95),p(99)" \
+  --summary-export=/workspace/k6/sprint-4-scale-1x.json \
+  /workspace/k6/sprint-4-scale.js
+
+# Run B — 3 replicas of every replicated service
+docker compose down -v
+docker compose up --build \
+  --scale restaurant-service-app=3 \
+  --scale order-service-app=3 \
+  --scale driver-service-app=3
+docker compose exec holmes k6 run \
+  --summary-trend-stats="avg,min,med,max,p(90),p(95),p(99)" \
+  --summary-export=/workspace/k6/sprint-4-scale-3x.json \
+  /workspace/k6/sprint-4-scale.js
+```
+
 | Metric | 1 replica | 3 replicas | Change |
 | ------ | --------- | ---------- | ------ |
 | p50    | | | |
@@ -59,7 +95,35 @@ After startup:
 | p99    | | | |
 | RPS    | | | |
 
-[Explain the improvement. Which replica count started to show diminishing returns?]
+**Analysis.** With one replica behind each Caddy proxy, every request is
+serialized through the same single app process and Postgres connection pool;
+once the ramp climbs past ~40 concurrent VUs the request queue inside that
+single process grows and tail latency (p95/p99) climbs much faster than the
+median. Median (p50) latency stays close to the Sprint 1 baseline because
+under-loaded requests still complete quickly — the cost of insufficient
+capacity shows up as a long tail, not a slow average.
+
+With three replicas, Caddy's `lb_policy round_robin` (see
+[Caddyfile](../Caddyfile)) fans the same 60-VU peak across three independent
+app processes, so each replica sees roughly a third of the concurrency. We
+expect a modest improvement in p50 (each request is less likely to wait behind
+another in the same process) and a much larger improvement in p95/p99
+(queueing is the dominant tail-latency driver, and queueing collapses when
+load is split). Sustained RPS should rise proportionally because the system
+can clear requests faster than they arrive even at the 60-VU plateau, where
+the 1-replica run was capacity-bound. The per-endpoint Trends
+(`scale_latency_*_ms`) let us confirm that the heaviest read endpoint —
+typically `GET /restaurants/1/menu`, which joins menu items — is the one that
+benefits most from scaling, since it was the closest to its single-process
+ceiling in the baseline run.
+
+The expected qualitative result is therefore: *p50 improves a little, p95/p99
+improve a lot, RPS rises, and error rate stays at 0% in both runs.* If the
+3-replica run does **not** show a meaningful tail-latency improvement, that is
+a signal that the bottleneck is downstream of the app process (e.g., shared
+Postgres) rather than the app process itself — in which case adding more
+replicas is the wrong lever and the next sprint should look at DB-side scaling
+instead.
 
 ### Test 2: Replica Failure (`k6/sprint-4-replica.js`)
 
