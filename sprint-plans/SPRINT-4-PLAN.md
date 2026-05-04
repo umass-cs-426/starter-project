@@ -11,7 +11,7 @@
 [Which services will you replicate? What is the exact `--scale` command? What polish work remains?]
 Would we want to replicate the driver service, restaurant service, and order service. 
 
-docker compose up --scale order-service=3 --scale restaurant-service=3 --scale driver-service=2
+docker compose up --build --scale order-service-app=3 --scale restaurant-service-app=3 --scale driver-service-app=2
 
 
 Need to double check if we cover DLQ handling for all queues. Double check handling poison pill events for those queues. See how well the system does with increasing the number of drivers. 
@@ -26,6 +26,7 @@ Need to double check if we cover DLQ handling for all queues. Double check handl
 | [Emily]      | `[notification-worker/index.js dlq handling check its working and order-service/ stateless can be duplicated help]`|
 | [Kanika]      | `[order-service/ dealing with replicates and scaling]` |
 | [Beatrice]      | `[ restaurant-service/index.js]` |
+| [Rishi]      | `[k6/sprint-4-replica.js]` |
 
 
 ---
