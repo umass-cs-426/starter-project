@@ -2,14 +2,15 @@
 
 **Sprint:** 4 — Replication, Scaling, and Polish  
 **Tag:** `sprint-4`  
-**Submitted:** [date, before 05.05 class]
+**Submitted:**  before 5.05 class
 
 ---
 
 ## What We Built
 
 [Which services are replicated? How does load balancing work? What polish work was completed?]
-
+The driver service, order service, restaurant service are all replicated. Load balancing(done through CaddyFile) helps to evenly distribute out work amongst connected replicas. Such that we do not have a scenario where only one replica is doing all the work and the rest are just idling. 
+The polish work done was checking over the logs and making sure the replicas did not break anything. Updating the poison pill event and examine that DLQ where being used properly. As well as cleaning up the README.md as well.
 ---
 
 ## Individual Contributions
@@ -23,29 +24,56 @@
 ## Starting the System with Replicas
 
 ```bash
-docker compose up --scale [service-name]=3 --scale [other-service]=2
+docker compose up --build --scale order-service-app=3 --scale restaurant-service-app=3 --scale driver-service-app=3
 ```
 
 After startup:
 
 ```
-[Paste docker compose ps output here showing all replicas as (healthy)]
+luka@Luka-Mac team7-food-sim % docker compose ps                                           
+NAME                                      IMAGE                                       COMMAND                  SERVICE                      CREATED        STATUS                  PORTS
+delivery-tracker-service                  team7-food-sim-delivery-tracker-service     "docker-entrypoint.s…"   delivery-tracker-service     40 hours ago   Up 40 hours (healthy)   0.0.0.0:8005->8000/tcp, [::]:8005->8000/tcp
+driver-db                                 postgres:16                                 "docker-entrypoint.s…"   driver-db                    40 hours ago   Up 40 hours (healthy)   5432/tcp
+driver-service                            caddy:2-alpine                              "caddy run --config …"   driver-service               40 hours ago   Up 40 hours (healthy)   0.0.0.0:80->8000/tcp, [::]:80->8000/tcp
+holmes                                    team7-food-sim-holmes                       "sleep infinity"         holmes                       40 hours ago   Up 40 hours             
+notification-worker                       team7-food-sim-notification-worker          "docker-entrypoint.s…"   notification-worker          40 hours ago   Up 40 hours (healthy)   0.0.0.0:8006->8000/tcp, [::]:8006->8000/tcp
+order-db                                  postgres:16                                 "docker-entrypoint.s…"   order-db                     40 hours ago   Up 40 hours (healthy)   5432/tcp
+order-dispatch-worker                     team7-food-sim-order-dispatch-worker        "docker-entrypoint.s…"   order-dispatch-worker        40 hours ago   Up 40 hours (healthy)   0.0.0.0:8110->8110/tcp, [::]:8110->8110/tcp
+order-service                             caddy:2-alpine                              "caddy run --config …"   order-service                40 hours ago   Up 40 hours (healthy)   0.0.0.0:8001->8000/tcp, [::]:8001->8000/tcp
+preparation-tracker-worker                team7-food-sim-preparation-tracker-worker   "docker-entrypoint.s…"   preparation-tracker-worker   40 hours ago   Up 40 hours (healthy)   0.0.0.0:8100->8100/tcp, [::]:8100->8100/tcp
+pricing-db                                postgres:16                                 "docker-entrypoint.s…"   pricing-db                   40 hours ago   Up 40 hours (healthy)   5432/tcp
+rating-and-review-service                 team7-food-sim-rating-and-review-service    "docker-entrypoint.s…"   rating-and-review-service    40 hours ago   Up 40 hours (healthy)   0.0.0.0:8004->8000/tcp, [::]:8004->8000/tcp
+rating-db                                 postgres:16                                 "docker-entrypoint.s…"   rating-db                    40 hours ago   Up 40 hours (healthy)   5432/tcp
+redis                                     redis:7-alpine                              "docker-entrypoint.s…"   redis                        40 hours ago   Up 40 hours (healthy)   6379/tcp
+restaurant-db                             postgres:16                                 "docker-entrypoint.s…"   restaurant-db                40 hours ago   Up 40 hours (healthy)   5432/tcp
+restaurant-service                        caddy:2-alpine                              "caddy run --config …"   restaurant-service           40 hours ago   Up 40 hours (healthy)   0.0.0.0:8002->8000/tcp, [::]:8002->8000/tcp
+surge-pricing-worker                      team7-food-sim-surge-pricing-worker         "docker-entrypoint.s…"   surge-pricing-worker         40 hours ago   Up 40 hours (healthy)   0.0.0.0:8200->8200/tcp, [::]:8200->8200/tcp
+team7-food-sim-driver-service-app-1       team7-food-sim-driver-service-app           "docker-entrypoint.s…"   driver-service-app           40 hours ago   Up 40 hours (healthy)   8000/tcp
+team7-food-sim-driver-service-app-2       team7-food-sim-driver-service-app           "docker-entrypoint.s…"   driver-service-app           40 hours ago   Up 40 hours (healthy)   8000/tcp
+team7-food-sim-driver-service-app-3       team7-food-sim-driver-service-app           "docker-entrypoint.s…"   driver-service-app           40 hours ago   Up 40 hours (healthy)   8000/tcp
+team7-food-sim-order-service-app-1        team7-food-sim-order-service-app            "docker-entrypoint.s…"   order-service-app            40 hours ago   Up 40 hours (healthy)   8000/tcp
+team7-food-sim-order-service-app-2        team7-food-sim-order-service-app            "docker-entrypoint.s…"   order-service-app            40 hours ago   Up 40 hours (healthy)   8000/tcp
+team7-food-sim-order-service-app-3        team7-food-sim-order-service-app            "docker-entrypoint.s…"   order-service-app            40 hours ago   Up 40 hours (healthy)   8000/tcp
+team7-food-sim-restaurant-service-app-1   team7-food-sim-restaurant-service-app       "docker-entrypoint.s…"   restaurant-service-app       40 hours ago   Up 40 hours (healthy)   8000/tcp
+team7-food-sim-restaurant-service-app-2   team7-food-sim-restaurant-service-app       "docker-entrypoint.s…"   restaurant-service-app       40 hours ago   Up 40 hours (healthy)   8000/tcp
+team7-food-sim-restaurant-service-app-3   team7-food-sim-restaurant-service-app       "docker-entrypoint.s…"   restaurant-service-app       40 hours ago   Up 40 hours (healthy)   8000/tcp
 ```
 
 ---
 
 ## What Is Working
 
-- [ ] At least [N] services replicated via `--scale`
-- [ ] Load balancer distributes traffic across replicas (visible in logs)
-- [ ] Services are stateless — multiple instances run without conflicts
-- [ ] `docker compose ps` shows all replicas as `(healthy)`
-- [ ] System is fully complete for team size
+- [ x] At least [3] services replicated via `--scale`
+- [ x] Load balancer distributes traffic across replicas (visible in logs)
+- [ x] Services are stateless — multiple instances run without conflicts
+- [ x] `docker compose ps` shows all replicas as `(healthy)`
+- [ x] System is fully complete for team size
 
 ---
 
 ## What Is Not Working / Cut
 
+Everything seems to be working and nothing seems to be needed to get cut. All services and scaling have been implemented. 
 ---
 
 ## k6 Results
@@ -262,3 +290,5 @@ team7-food-sim-dev-7-driver-service-app-3       Up About a minute (healthy)
 ---
 
 ## Blockers and Lessons Learned
+
+Only real blocker was having to deal with DB locking in driver service and some logging issues with endpoint mismatches. 
