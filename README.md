@@ -40,8 +40,11 @@ git log --all --format='%h %an %s' -- driver-service rating-and-review-service s
 # Start everything (builds images on first run)
 docker compose up --build
 
-# Start everything with 3 replicated driver-service app instances behind Caddy
-docker compose up --build --scale driver-service-app=3
+# Start everything with replicated services behind Caddy (Sprint 4)
+docker compose up --build \
+  --scale order-service-app=3 \
+  --scale restaurant-service-app=3 \
+  --scale driver-service-app=2
 
 # Verify all services are running
 docker compose ps
@@ -106,11 +109,14 @@ docker compose down -v
 docker compose up --build
 ```
 
-Reset and start the scaled driver setup:
+Reset and start the fully scaled Sprint 4 setup:
 
 ```bash
 docker compose down -v
-docker compose up --build --scale driver-service-app=3
+docker compose up --build \
+  --scale order-service-app=3 \
+  --scale restaurant-service-app=3 \
+  --scale driver-service-app=2
 ```
 
 For the cache comparison test, first run with the default cache enabled. Then restart with cache disabled:
@@ -170,7 +176,7 @@ curl http://restaurant-service:8000/health
 GET /restaurants
 
   Returns all restaurants ordered by name. Each restaurant includes its
-  availability windows and whether it is currently open.
+  availability windows, current open status, and rating metadata.
 
   Responses:
     200  Success
@@ -193,51 +199,11 @@ curl http://restaurant-service:8000/restaurants
       "name": "Bella Italia",
       "cuisine": "Italian",
       "address": "123 Main St",
-      "rating": "4.5",
-      "availability_windows": [
-        { "day_of_week": 1, "opens_at": "09:00", "closes_at": "21:00" }
-      ],
-      "is_open_now": true
-    }
-  ]
-}
-```
-
----
-
-### GET /restaurants/search
-
-```
-GET /restaurants/search
-
-  Search restaurants by name using a case-insensitive partial match.
-
-  Query:
-    name  string  required
-
-  Responses:
-    200  Success
-    400  Missing name query parameter
-    500  Internal server error
-```
-
-**Example request:**
-
-```bash
-curl "http://restaurant-service:8000/restaurants/search?name=bella"
-```
-
-**Example output (200):**
-
-```json
-{
-  "restaurants": [
-    {
-      "id": 1,
-      "name": "Bella Italia",
-      "cuisine": "Italian",
-      "address": "123 Main St",
-      "rating": "4.5",
+      "rating": null,
+      "average_rating": null,
+      "total_ratings": null,
+      "rating_source": "rating-and-review-service",
+      "rating_available": false,
       "availability_windows": [
         { "day_of_week": 1, "opens_at": "09:00", "closes_at": "21:00" }
       ],
@@ -255,7 +221,7 @@ curl "http://restaurant-service:8000/restaurants/search?name=bella"
 GET /restaurants/:id
 
   Returns full detail for one restaurant, including availability windows
-  and whether it is currently open.
+  current open status, and rating summary from Rating & Review Service.
 
   Path:
     id  integer  required
@@ -280,7 +246,11 @@ curl http://restaurant-service:8000/restaurants/1
   "name": "Bella Italia",
   "cuisine": "Italian",
   "address": "123 Main St",
-  "rating": "4.5",
+  "rating": 4.5,
+  "average_rating": 4.5,
+  "total_ratings": 2,
+  "rating_source": "rating-and-review-service",
+  "rating_available": true,
   "availability_windows": [
     { "day_of_week": 1, "opens_at": "09:00", "closes_at": "21:00" }
   ],
