@@ -44,7 +44,7 @@ docker compose up --build
 docker compose up --build \
   --scale order-service-app=3 \
   --scale restaurant-service-app=3 \
-  --scale driver-service-app=2
+  --scale driver-service-app=3
 
 # Verify all services are running
 docker compose ps
@@ -116,7 +116,7 @@ docker compose down -v
 docker compose up --build \
   --scale order-service-app=3 \
   --scale restaurant-service-app=3 \
-  --scale driver-service-app=2
+  --scale driver-service-app=3
 ```
 
 For the cache comparison test, first run with the default cache enabled. Then restart with cache disabled:
@@ -1438,6 +1438,61 @@ docker compose exec holmes curl http://preparation-tracker-worker:8100/health
 docker compose exec holmes curl http://notification-worker:8000/health
 docker compose exec holmes curl http://surge-pricing-worker:8200/health
 ```
+
+
+
+### Sprint 4 scaling comparison
+
+Run the same read workload once with one app replica behind each Caddy proxy,
+then again with three app replicas.
+
+```bash
+docker compose up -d \
+  --scale restaurant-service-app=1 \
+  --scale order-service-app=1 \
+  --scale driver-service-app=1
+docker compose exec -T holmes k6 run \
+  --summary-trend-stats="avg,min,med,max,p(90),p(95),p(99)" \
+  --summary-export=/workspace/k6/sprint-4-scale-1x.json \
+  /workspace/k6/sprint-4-scale.js
+
+docker compose up -d \
+  --scale restaurant-service-app=3 \
+  --scale order-service-app=3 \
+  --scale driver-service-app=3
+docker compose exec -T holmes k6 run \
+  --summary-trend-stats="avg,min,med,max,p(90),p(95),p(99)" \
+  --summary-export=/workspace/k6/sprint-4-scale-3x.json \
+  /workspace/k6/sprint-4-scale.js
+```
+
+Measured on May 5, 2026:
+
+| Metric | 1 replica | 3 replicas | Change |
+| --- | ---: | ---: | ---: |
+| p50 | 4.02 ms | 5.57 ms | +1.55 ms |
+| p95 | 38.52 ms | 36.39 ms | -2.13 ms |
+| p99 | 130.28 ms | 99.63 ms | -30.65 ms |
+| RPS | 285.39 | 284.25 | -0.4% |
+| Failed requests | 0 / 47,216 | 0 / 46,972 | unchanged |
+
+The main scaling benefit showed up in tail latency, especially p99.
+
+### Sprint 4 replica failure
+
+Start Driver Service with three app replicas, run the failure test, then stop
+and restart one `driver-service-app` container while k6 is running.
+
+```bash
+docker compose up -d --scale driver-service-app=3
+docker compose exec -T holmes k6 run /workspace/k6/sprint-4-replica.js
+```
+
+Observed result from the Sprint 4 report: 3,060 total requests, 0 failed
+requests, 3,000 / 3,000 `GET /drivers` checks passed, and final p95 latency was
+9.44 ms while one replica was stopped for about 55 seconds.
+
+
 
 ---
 
