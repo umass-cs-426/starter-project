@@ -8,9 +8,15 @@
 
 ## What We Built
 
-[Which services are replicated? How does load balancing work? What polish work was completed?]
-The driver service, order service, restaurant service are all replicated. Load balancing(done through CaddyFile) helps to evenly distribute out work amongst connected replicas. Such that we do not have a scenario where only one replica is doing all the work and the rest are just idling. 
-The polish work done was checking over the logs and making sure the replicas did not break anything. Updating the poison pill event and examine that DLQ where being used properly. As well as cleaning up the README.md as well.
+The driver service, order service, and restaurant service can all run as
+replicated app containers behind Caddy reverse proxies. Caddy uses Docker DNS
+and round-robin load balancing to distribute requests across the current
+`*-service-app` replicas, so callers keep using stable service names like
+`driver-service`, `order-service`, and `restaurant-service`.
+
+Polish work included checking replica logs, confirming the replicas did not
+break the async flow, tightening poison-pill/DLQ behavior, and updating the
+README with the Sprint 4 startup and k6 verification steps.
 ---
 
 ## Individual Contributions
@@ -63,11 +69,11 @@ team7-food-sim-restaurant-service-app-3   team7-food-sim-restaurant-service-app 
 
 ## What Is Working
 
-- [ x] At least [3] services replicated via `--scale`
-- [ x] Load balancer distributes traffic across replicas (visible in logs)
-- [ x] Services are stateless — multiple instances run without conflicts
-- [ x] `docker compose ps` shows all replicas as `(healthy)`
-- [ x] System is fully complete for team size
+- [x] At least 3 services replicated via `--scale`
+- [x] Load balancer distributes traffic across replicas (visible in logs)
+- [x] Services are stateless — multiple instances run without conflicts
+- [x] `docker compose ps` shows all replicas as `(healthy)`
+- [x] System is fully complete for team size
 
 ---
 
@@ -118,10 +124,20 @@ docker compose exec holmes k6 run \
 
 | Metric | 1 replica | 3 replicas | Change |
 | ------ | --------- | ---------- | ------ |
-| p50    | | | |
-| p95    | | | |
-| p99    | | | |
-| RPS    | | | |
+| p50    | 4.02 ms | 5.57 ms | +1.55 ms |
+| p95    | 38.52 ms | 36.39 ms | -2.13 ms |
+| p99    | 130.28 ms | 99.63 ms | -30.65 ms |
+| RPS    | 285.39 | 284.25 | -0.4% |
+| Failed requests | 0 / 47,216 | 0 / 46,972 | unchanged |
+
+**Endpoint p95 results:**
+
+| Endpoint trend | 1 replica | 3 replicas | Change |
+| --- | ---: | ---: | ---: |
+| `scale_latency_restaurants_ms` | 33.22 ms | 48.00 ms | +14.78 ms |
+| `scale_latency_menu_ms` | 18.50 ms | 23.90 ms | +5.40 ms |
+| `scale_latency_orders_ms` | 97.95 ms | 54.98 ms | -42.97 ms |
+| `scale_latency_drivers_ms` | 6.48 ms | 12.59 ms | +6.11 ms |
 
 **Analysis.** With one replica behind each Caddy proxy, every request is
 serialized through the same single app process and Postgres connection pool;
