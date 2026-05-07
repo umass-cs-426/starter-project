@@ -24,7 +24,7 @@ README with the Sprint 4 startup and k6 verification steps.
 | Team Member | What They Delivered | Key Commits |
 | ----------- | ------------------- | ----------- |
 | Luka Lasic / `llasic7558` | Driver Service replication through Caddy; driver assignment locking for scaled replicas; prep worker DLQ hardening; rating-to-restaurant cache invalidation; Sprint 4 documentation/API polish; restaurant time adjustment for demo reliability. | `6fec18a`, `884753a`, `bee6947`, `2d3c0f3`, `494b3ba`, `30448eb`, `7a453f9`, `a213b24`, `78a886b`, `5e9ca2b` |
-
+| Rishi Patel / `RishiPatel22` | k6 replica failure test (`k6/sprint-4-replica.js`) — sustained traffic against load-balanced driver-service with monitor sidecar, custom metrics, and ISO-timestamped logs for timeline reconstruction; Sprint 4 report Test 2 section — full failure timeline, aggregate metrics, raw k6 summary, before/during/after `docker compose ps` snapshots, and spec-mapped conclusions; README and Sprint 4 plan command fix (`--scale *-app=N` instead of scaling Caddy front-doors). | `d529cdd`, `2bbc4de`, `dd9b864`, `6eb5ec6` |
 ---
 
 ## Starting the System with Replicas
